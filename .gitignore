@@ -1,7 +1,18 @@
-.env
-__pycache__/
-*.pyc
 venv/
 .venv/
+__pycache__/
+*.pyc
+backend/.env
+
+# Node / frontend
 node_modules/
-.vite/
+frontend/dist/
+
+# Uploads (user data, shouldn't be versioned)
+backend/uploads/
+
+# OS/editor junk
+.DS_Store
+.vscode/
+*.log
+EOF
