@@ -1,6 +1,6 @@
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from app.agents.common import all_evidence
+from app.agents.common import all_evidence, to_text
 from app.agents.events import emit
 from app.agents.state import ResearchState
 from app.llm import get_llm
@@ -41,6 +41,7 @@ async def research_agent_node(state: ResearchState):
             )
         ),
     ]
-    draft = (await get_llm(0.2).ainvoke(msgs)).content
+    resp = await get_llm(0.2).ainvoke(msgs)
+    draft = to_text(resp.content)
     emit(agent="research_agent", status="done", message=f"Draft synthesized from {len(evidence)} evidence items")
     return {"draft": draft}

@@ -1,6 +1,6 @@
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from app.agents.common import all_evidence, render_sources
+from app.agents.common import all_evidence, render_sources, to_text
 from app.agents.events import emit
 from app.agents.state import ResearchState
 from app.llm import get_llm
@@ -13,7 +13,8 @@ Structure:
 ## Detailed Analysis  (sections with ### subheadings; include tables where useful, esp. for numeric data)
 ## Caveats & Limitations (use the fact-check notes: mention partially supported or removed claims and evidence gaps)
 Rules: keep the [W#]/[D#]/[F#] citations exactly as given; never invent citations, numbers, or sources;
-do NOT write a Sources/References section (it is appended automatically)."""
+do NOT write a Sources/References section (it is appended automatically).
+Use "###" only once per subheading (write "### Title", never "### ### Title")."""
 
 
 async def report_generator_node(state: ResearchState):
@@ -23,7 +24,11 @@ async def report_generator_node(state: ResearchState):
     fc = state.get("fact_check", {}) or {}
     weak = [c for c in fc.get("claims", []) if c["verdict"] != "supported"]
     weak_txt = "\n".join(f"- ({c['verdict']}) {c['claim']} — {c.get('note','')}" for c in weak) or "None"
-    draft = state.get("verified_draft") or state.get("draft", "")
+
+    verified = to_text(state.get("verified_draft") or "")
+    original = to_text(state.get("draft") or "")
+    draft = verified if len(verified) >= 0.4 * len(original) else original
+    print("REPORT: verified len =", len(verified), "| original len =", len(original))
 
     msgs = [
         SystemMessage(content=SYSTEM),
@@ -39,7 +44,7 @@ async def report_generator_node(state: ResearchState):
 
     text = ""
     async for chunk in get_llm(0.3, streaming=True).astream(msgs):
-        piece = chunk.content
+        piece = to_text(chunk.content)
         if piece:
             text += piece
             emit(type="token", text=piece)

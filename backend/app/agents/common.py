@@ -5,6 +5,26 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from app.llm import get_llm
 
 
+def to_text(content) -> str:
+    """Coerce LLM message content (str, or list of str/dict/block objects) into a plain string."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict):
+                # Skip non-text blocks (e.g. thinking/tool blocks) that have no "text"
+                parts.append(block.get("text", "") or "")
+            else:
+                parts.append(getattr(block, "text", "") or "")
+        return "".join(parts)
+    return str(content)
+
+
 def evidence_block(items: list[dict], limit: int = 1200) -> str:
     return "\n\n".join(
         f"[{e['id']}] ({e['type']}) {e['title']} — {e['ref']}\n{e['content'][:limit]}" for e in items
@@ -30,7 +50,8 @@ async def summarize_task(question: str, evidence: list[dict]) -> str:
         ),
         HumanMessage(content=f"Question: {question}\n\nEvidence:\n{evidence_block(evidence)}"),
     ]
-    return (await get_llm(0.1).ainvoke(msgs)).content
+    resp = await get_llm(0.1).ainvoke(msgs)
+    return to_text(resp.content)
 
 
 def render_sources(report_text: str, evidence: list[dict]) -> str:
