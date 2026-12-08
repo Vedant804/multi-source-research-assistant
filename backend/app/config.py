@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     # LLM (Google Gemini)
     google_api_key: str = ""
     llm_model: str = "gemini-2.5-flash"
-    embedding_model: str = "models/text-embedding-004"
+    embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = 768
 
     # Web search

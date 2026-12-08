@@ -43,6 +43,34 @@ def _col(df: pd.DataFrame, name: str | None) -> str:
     return name
 
 
+def _time_trend(df: pd.DataFrame, op: DataOp) -> str:
+    d, c = _col(df, op.date_column), _col(df, op.column)
+    raw = df[d]
+
+    # Real dates contain digits (2024-03-15, Mar 2024). Bare labels like "Jan" do not.
+    has_digits = raw.astype(str).str.contains(r"\d", regex=True).mean()
+    dates = pd.to_datetime(raw, errors="coerce") if has_digits >= 0.5 else None
+
+    if dates is not None and dates.notna().mean() >= 0.5:
+        tmp = pd.DataFrame({"period": dates.dt.to_period(op.freq), "value": df[c]})
+        dropped = int(tmp["period"].isna().sum())
+        tmp = tmp.dropna(subset=["period"])
+        res = tmp.groupby("period")["value"].agg(op.agg).tail(36).round(3).reset_index()
+        res["period"] = res["period"].astype(str)
+        out = res.to_markdown(index=False)
+        if dropped:
+            out += f"\n\nNote: {dropped} rows with unparseable dates were excluded."
+        return out
+
+    # Text period labels (e.g. Jan, Feb, Q1): keep every label, in order of first appearance.
+    labels = raw.astype(str)
+    res = df.groupby(labels, sort=False)[c].agg(op.agg).tail(36).round(3).reset_index()
+    res.columns = ["period", "value"]
+    return res.to_markdown(index=False) + (
+        "\n\nNote: periods are text labels, shown in the order they first appear in the file."
+    )
+
+
 def execute_op(df: pd.DataFrame, op: DataOp) -> str:
     n = max(1, min(op.n, 50))
 
@@ -77,11 +105,6 @@ def execute_op(df: pd.DataFrame, op: DataOp) -> str:
         return num.iloc[:, :12].corr().round(3).to_markdown()
 
     if op.op == "time_trend":
-        d, c = _col(df, op.date_column), _col(df, op.column)
-        dates = pd.to_datetime(df[d], errors="coerce")
-        tmp = pd.DataFrame({"period": dates.dt.to_period(op.freq), "value": df[c]}).dropna(subset=["period"])
-        res = tmp.groupby("period")["value"].agg(op.agg).tail(36).round(3).reset_index()
-        res["period"] = res["period"].astype(str)
-        return res.to_markdown(index=False)
+        return _time_trend(df, op)
 
     raise ValueError(f"Unsupported operation {op.op}")

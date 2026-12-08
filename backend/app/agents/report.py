@@ -1,3 +1,5 @@
+import re
+
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.agents.common import all_evidence, render_sources, to_text
@@ -11,10 +13,18 @@ Structure:
 ## Executive Summary  (3-5 sentences)
 ## Key Findings       (bullets, each with citations)
 ## Detailed Analysis  (sections with ### subheadings; include tables where useful, esp. for numeric data)
-## Caveats & Limitations (use the fact-check notes: mention partially supported or removed claims and evidence gaps)
+## Caveats & Limitations
 Rules: keep the [W#]/[D#]/[F#] citations exactly as given; never invent citations, numbers, or sources;
 do NOT write a Sources/References section (it is appended automatically).
-Use "###" only once per subheading (write "### Title", never "### ### Title")."""
+Use "###" only once per subheading (write "### Title", never "### ### Title").
+Caveats & Limitations: write for the end reader in plain language. Mention real evidence gaps (topics the
+sources did not cover, e.g. missing recent developments) and any claims that could only be partly confirmed.
+Do not mention "the draft", "the fact-check", or internal corrections, and do not describe removed claims."""
+
+
+def _clean_headings(text: str) -> str:
+    """Collapse doubled heading markers like '### ### Title' into '### Title'."""
+    return re.sub(r"^(#{1,6})\s+#{1,6}\s+", r"\1 ", text, flags=re.MULTILINE)
 
 
 async def report_generator_node(state: ResearchState):
@@ -48,6 +58,8 @@ async def report_generator_node(state: ResearchState):
         if piece:
             text += piece
             emit(type="token", text=piece)
+
+    text = _clean_headings(text)
 
     sources = render_sources(text, evidence)
     if sources:

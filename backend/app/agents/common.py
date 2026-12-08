@@ -4,6 +4,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.llm import get_llm
 
+_CITATION_GROUP = re.compile(r"\[\s*([WDF]\d+(?:\s*[,;]\s*[WDF]\d+)*)\s*\]")
+
 
 def to_text(content) -> str:
     """Coerce LLM message content (str, or list of str/dict/block objects) into a plain string."""
@@ -54,9 +56,17 @@ async def summarize_task(question: str, evidence: list[dict]) -> str:
     return to_text(resp.content)
 
 
+def cited_ids(report_text: str) -> set[str]:
+    """Collect every evidence ID cited, including grouped citations like [W1, W4, W5]."""
+    ids: set[str] = set()
+    for group in _CITATION_GROUP.findall(report_text):
+        ids.update(re.findall(r"[WDF]\d+", group))
+    return ids
+
+
 def render_sources(report_text: str, evidence: list[dict]) -> str:
     """Deterministic Sources section built from real evidence — never LLM-written."""
-    cited = set(re.findall(r"\[([WDF]\d+)\]", report_text))
+    cited = cited_ids(report_text)
     used = [e for e in evidence if e["id"] in cited]
     if not used:
         return ""
