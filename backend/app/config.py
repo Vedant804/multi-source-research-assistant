@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     # LLM (Google Gemini)
     google_api_key: str = ""
     llm_model: str = "gemini-2.5-flash"
+    llm_fallback_model: str = ""  # optional backup model used on 429/503 errors
     embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = 768
 

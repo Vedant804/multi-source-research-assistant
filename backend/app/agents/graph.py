@@ -1,5 +1,6 @@
 from langgraph.graph import END, START, StateGraph
 
+from app.agents.events import with_writer
 from app.agents.data_agent import data_agent_node
 from app.agents.fact_checker import fact_checker_node
 from app.agents.planner import planner_node
@@ -14,13 +15,13 @@ def build_graph():
     g = StateGraph(ResearchState)
 
     # NOTE: node names must not collide with state keys (e.g. "report", "plan").
-    g.add_node("planner", planner_node)
-    g.add_node("web_agent", web_agent_node)
-    g.add_node("rag_agent", rag_agent_node)
-    g.add_node("data_agent", data_agent_node)
-    g.add_node("research_agent", research_agent_node)
-    g.add_node("fact_checker", fact_checker_node)
-    g.add_node("report_generator", report_generator_node)
+    g.add_node("planner", with_writer(planner_node))
+    g.add_node("web_agent", with_writer(web_agent_node))
+    g.add_node("rag_agent", with_writer(rag_agent_node))
+    g.add_node("data_agent", with_writer(data_agent_node))
+    g.add_node("research_agent", with_writer(research_agent_node))
+    g.add_node("fact_checker", with_writer(fact_checker_node))
+    g.add_node("report_generator", with_writer(report_generator_node))
 
     g.add_edge(START, "planner")
 
