@@ -14,9 +14,11 @@ from app.services.documents import get_data_files
 logger = logging.getLogger(__name__)
 NAME = "data_agent"
 
-SYSTEM = """You are the Data Agent. Given table schemas and a question, choose up to 4 analysis operations.
+SYSTEM = """You are the Data Agent. Given table schemas and a question, choose up to 5 analysis operations.
 You cannot write code. Use ONLY these operations: describe, value_counts, groupby_agg, top_n, correlation, time_trend.
-Use exact table and column names from the schema. Use sum/mean only on numeric columns."""
+Use exact table and column names from the schema. Use sum/mean only on numeric columns.
+Create one operation for EVERY metric the question mentions or implies (for example recall, precision, f1, auc, accuracy).
+If the question asks to verify claims from a document, compute the metrics those claims are about."""
 
 
 def _schema_text(tables: list[dict]) -> str:

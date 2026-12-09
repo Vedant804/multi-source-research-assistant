@@ -2,21 +2,261 @@
 @tailwind components;
 @tailwind utilities;
 
-html,
-body,
-#root {
-  height: 100%;
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid theme("colors.accent.DEFAULT");
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: theme("colors.accent.soft");
+  }
+
+  /* Quiet scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: theme("colors.line.strong") transparent;
+  }
 }
 
-.cursor-blink::after {
-  content: "▍";
-  margin-left: 2px;
+/* Streaming cursor shown while the report is being written */
+.cursor-blink > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 3px;
+  vertical-align: text-bottom;
+  background: theme("colors.accent.DEFAULT");
   animation: blink 1s steps(2, start) infinite;
-  color: #6366f1;
 }
 
 @keyframes blink {
   to {
     visibility: hidden;
+  }
+}
+
+/* Report typography: serif body for long reading, sans headings for structure */
+.report {
+  font-family: theme("fontFamily.serif");
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  color: #232e39;
+}
+
+.report h1,
+.report h2,
+.report h3,
+.report h4 {
+  font-family: theme("fontFamily.sans");
+  color: theme("colors.ink.DEFAULT");
+  letter-spacing: -0.012em;
+  font-weight: 600;
+}
+
+.report h1 {
+  font-size: 1.75rem;
+  line-height: 1.25;
+  margin-bottom: 0.75em;
+}
+
+.report h2 {
+  font-size: 1.25rem;
+  margin-top: 2.25em;
+  padding-top: 1.25em;
+  border-top: 1px solid theme("colors.line.DEFAULT");
+}
+
+.report h2:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.report h3 {
+  font-size: 1.05rem;
+}
+
+.report a {
+  color: theme("colors.accent.DEFAULT");
+  text-decoration-color: theme("colors.accent.line");
+  text-underline-offset: 3px;
+}
+
+.report a:hover {
+  text-decoration-color: theme("colors.accent.DEFAULT");
+}
+
+.report blockquote {
+  border-left: 3px solid theme("colors.accent.line");
+  background: theme("colors.accent.soft");
+  padding: 0.5em 1.1em;
+  border-radius: 0 6px 6px 0;
+  font-style: normal;
+  color: theme("colors.ink.soft");
+}
+
+.report blockquote p::before,
+.report blockquote p::after {
+  content: none;
+}
+
+.report code {
+  font-family: theme("fontFamily.mono");
+  font-size: 0.85em;
+  background: theme("colors.paper");
+  border: 1px solid theme("colors.line.DEFAULT");
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-weight: 400;
+}
+
+.report code::before,
+.report code::after {
+  content: none;
+}
+
+.report pre {
+  background: #17212b;
+  border-radius: 8px;
+}
+
+.report pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: #e6ebf0;
+}
+
+.report table {
+  font-family: theme("fontFamily.sans");
+  font-size: 0.875rem;
+  display: block;
+  overflow-x: auto;
+}
+
+.report thead th {
+  background: theme("colors.paper");
+  color: theme("colors.ink.soft");
+  font-weight: 600;
+  border-bottom: 1px solid theme("colors.line.strong");
+}
+
+.report tbody td {
+  border-bottom: 1px solid theme("colors.line.DEFAULT");
+}
+
+.report ul > li::marker {
+  color: theme("colors.ink.faint");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor-blink > :last-child::after,
+  .animate-spin,
+  .animate-pulse {
+    animation: none;
+  }
+}
+
+/* ---------- PDF export (browser print) ---------- */
+.print-only {
+  display: none;
+}
+
+@page {
+  margin: 18mm 16mm;
+}
+
+@media print {
+  /* Hide the app, show only the print copy */
+  #root {
+    display: none !important;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  .print-meta {
+    font-family: theme("fontFamily.sans");
+    font-size: 9pt;
+    color: theme("colors.ink.muted");
+    margin: 0 0 14pt;
+    padding-bottom: 8pt;
+    border-bottom: 1px solid theme("colors.line.DEFAULT");
+  }
+
+  .print-only .report {
+    font-size: 11pt;
+    line-height: 1.6;
+    max-width: none;
+  }
+
+  .print-only .report h1 {
+    font-size: 20pt;
+  }
+
+  .print-only .report h2 {
+    font-size: 14pt;
+  }
+
+  .print-only .report h1,
+  .print-only .report h2,
+  .print-only .report h3,
+  .print-only .report h4 {
+    break-after: avoid;
+  }
+
+  .print-only .report table,
+  .print-only .report pre,
+  .print-only .report blockquote,
+  .print-only .report img,
+  .print-only .report tr {
+    break-inside: avoid;
+  }
+
+  .print-only .report table {
+    display: table;
+    width: 100%;
+    overflow: visible;
+  }
+
+  .print-only .report p,
+  .print-only .report li {
+    orphans: 3;
+    widows: 3;
+  }
+
+  /* Keep tinted backgrounds (table headers, quotes, code) in the PDF */
+  .print-only .report * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Show the URL after external links so they survive on paper */
+  .print-only .report a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-family: theme("fontFamily.sans");
+    font-size: 8pt;
+    color: theme("colors.ink.muted");
+    word-break: break-all;
   }
 }

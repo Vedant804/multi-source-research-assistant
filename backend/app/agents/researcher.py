@@ -1,6 +1,6 @@
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from app.agents.common import all_evidence, to_text
+from app.agents.common import all_evidence, content_to_text
 from app.agents.events import emit
 from app.agents.state import ResearchState
 from app.llm import get_llm
@@ -8,12 +8,10 @@ from app.llm import get_llm
 SYSTEM = """You are the Research Agent. Synthesize the workers' findings into a coherent, well-organized draft answer.
 Rules:
 - Use ONLY the provided findings and evidence. Never invent facts, numbers, or evidence IDs.
-- Cite every factual claim inline with evidence IDs in square brackets, e.g. [W1] [D2] [F3].
-- When comparing a document or dataset against industry or market norms, every statement about the industry or
-  market must cite a web evidence ID [W#]. A [D#] citation proves only what the document says, never what
-  the industry does.
-- If no web evidence covers a comparison point, write "no industry benchmark found" for that point and do not
-  label it stricter, more generous, typical or unusual.
+- Cite every factual claim inline with evidence IDs in square brackets. Put ONE ID per bracket,
+  like [W1][D2][F3], never [W1, D2].
+- When an uploaded document [D#] makes a numeric claim and data analysis [F#] covers the same metric,
+  compare them explicitly. If they disagree, say so clearly and trust the data analysis.
 - Explicitly point out conflicts between sources and gaps where evidence is missing.
 - Write in markdown. Be thorough but not padded."""
 
@@ -47,6 +45,6 @@ async def research_agent_node(state: ResearchState):
         ),
     ]
     resp = await get_llm(0.2).ainvoke(msgs)
-    draft = to_text(resp.content)
+    draft = content_to_text(resp.content)
     emit(agent="research_agent", status="done", message=f"Draft synthesized from {len(evidence)} evidence items")
     return {"draft": draft}

@@ -15,47 +15,55 @@ export default function QueryBox({ running, onSubmit, onStop }) {
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <label className="mb-2 block text-sm font-semibold text-slate-700">Research question</label>
+    <div className="rounded-panel border border-line bg-white p-4">
+      <label htmlFor="query" className="mb-2 block text-[13px] font-semibold text-ink">
+        Research question
+      </label>
       <textarea
+        id="query"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
           if ((e.metaKey || e.ctrlKey) && e.key === "Enter") submit();
         }}
         rows={4}
-        placeholder="Ask anything. The agents will search the web, your documents and your data…"
-        className="w-full resize-none rounded-lg border border-slate-300 p-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+        placeholder="Ask anything. The agents will search the web, your documents and your data."
+        className="w-full resize-none rounded-lg border border-line-strong bg-white p-3 text-sm leading-relaxed text-ink outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-2 focus:ring-accent-soft"
       />
+
       <div className="mt-3 flex items-center justify-between gap-3">
-        <span className="text-xs text-slate-400">Ctrl/⌘ + Enter to run</span>
+        <span className="text-xs text-ink-muted">Ctrl or ⌘ + Enter to run</span>
         {running ? (
           <button
             onClick={onStop}
-            className="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700"
+            className="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700 transition hover:bg-rose-100"
           >
-            <Square size={14} /> Stop
+            <Square size={13} fill="currentColor" /> Stop
           </button>
         ) : (
           <button
             onClick={submit}
             disabled={query.trim().length < 3}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Send size={14} /> Run research
           </button>
         )}
       </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {EXAMPLES.map((ex) => (
-          <button
-            key={ex}
-            onClick={() => setQuery(ex)}
-            className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-left text-xs text-slate-600 hover:border-indigo-300 hover:bg-indigo-50"
-          >
-            {ex.length > 60 ? ex.slice(0, 57) + "…" : ex}
-          </button>
-        ))}
+
+      <div className="mt-4 border-t border-line pt-3">
+        <p className="mb-2 text-xs font-medium text-ink-muted">Examples</p>
+        <div className="flex flex-col gap-1.5">
+          {EXAMPLES.map((ex) => (
+            <button
+              key={ex}
+              onClick={() => setQuery(ex)}
+              className="rounded-md border border-line px-3 py-2 text-left text-xs leading-snug text-ink-soft transition hover:border-accent-line hover:bg-accent-soft"
+            >
+              {ex}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
