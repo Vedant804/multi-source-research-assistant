@@ -15,4 +15,5 @@ backend/uploads/
 .DS_Store
 .vscode/
 *.log
-EOF
+.pytest_cache/
+.env

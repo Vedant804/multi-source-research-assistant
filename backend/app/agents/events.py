@@ -17,6 +17,7 @@ def with_writer(fn):
     so get_stream_writer() raises "Called get_config outside of a runnable context".
     LangGraph injects `config` explicitly here and we put it back into the context var.
     No functools.wraps: LangGraph inspects this signature for the `config` param.
+    (Harmless on Python 3.11+; you can remove it once you no longer support 3.10.)
     """
 
     async def node(state, config: RunnableConfig):
@@ -44,7 +45,8 @@ def safe_agent(name: str, fallback: dict):
                 return await fn(state)
             except Exception as exc:
                 logger.exception("Agent %s failed", name)
-                emit(agent=name, status="error", message=str(exc)[:300])
+                # Full error stays in the server log; the UI gets only the exception type.
+                emit(agent=name, status="error", message=f"{name} failed ({type(exc).__name__}); continuing without it")
                 return copy.deepcopy(fallback)
 
         return wrapper

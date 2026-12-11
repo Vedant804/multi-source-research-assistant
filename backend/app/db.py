@@ -10,6 +10,10 @@ logger = logging.getLogger(__name__)
 
 pool: AsyncConnectionPool | None = None
 
+# NOTE: there is intentionally no HNSW/IVFFlat index on chunks.embedding.
+# Every query filters by session_id first (idx_chunks_session), so each search scans only one
+# session's chunks (hundreds, not millions). An approximate index would be applied BEFORE the
+# session filter and could return too few (or zero) rows for a session.
 SCHEMA_STATEMENTS = [
     "CREATE EXTENSION IF NOT EXISTS vector",
     """
@@ -23,6 +27,7 @@ SCHEMA_STATEMENTS = [
     )
     """,
     "CREATE INDEX IF NOT EXISTS idx_documents_session ON documents(session_id)",
+    "CREATE INDEX IF NOT EXISTS idx_documents_created ON documents(created_at)",
     f"""
     CREATE TABLE IF NOT EXISTS chunks (
         id BIGSERIAL PRIMARY KEY,
@@ -34,7 +39,8 @@ SCHEMA_STATEMENTS = [
     )
     """,
     "CREATE INDEX IF NOT EXISTS idx_chunks_session ON chunks(session_id)",
-    "CREATE INDEX IF NOT EXISTS idx_chunks_embedding ON chunks USING hnsw (embedding vector_cosine_ops)",
+    # Remove the index created by older versions of this project (see note above).
+    "DROP INDEX IF EXISTS idx_chunks_embedding",
 ]
 
 
@@ -54,6 +60,7 @@ async def init_db() -> None:
         min_size=1,
         max_size=10,
         configure=_configure,
+        check=AsyncConnectionPool.check_connection,  # replace stale connections transparently
         kwargs={"autocommit": True},
         open=False,
     )

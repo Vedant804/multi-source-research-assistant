@@ -3,12 +3,13 @@ import json
 import logging
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from app.agents.graph import graph
-from app.deps import get_session_id
-from app.redis_client import run_event, run_finish, run_get, run_history, run_init
+from app.config import settings
+from app.deps import client_ip, get_session_id
+from app.redis_client import rate_limit_ok, run_event, run_finish, run_get, run_history, run_init
 from app.schemas import ResearchRequest
 
 router = APIRouter()
@@ -16,11 +17,17 @@ logger = logging.getLogger(__name__)
 
 
 def _sse(payload: dict) -> str:
-    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+    return f"data: {json.dumps(payload, ensure_ascii=False, default=str)}\n\n"
 
 
 @router.post("/stream")
-async def stream_research(req: ResearchRequest, session_id: str = Depends(get_session_id)):
+async def stream_research(req: ResearchRequest, request: Request, session_id: str = Depends(get_session_id)):
+    if not (
+        await rate_limit_ok(session_id, settings.runs_per_minute)
+        and await rate_limit_ok(f"ip:{client_ip(request)}", settings.runs_per_minute_per_ip)
+    ):
+        raise HTTPException(429, "Too many research runs. Please wait a minute and try again.")
+
     run_id = uuid.uuid4().hex
 
     async def event_gen():
@@ -42,8 +49,11 @@ async def stream_research(req: ResearchRequest, session_id: str = Depends(get_se
             raise
         except Exception as exc:
             logger.exception("Run %s failed", run_id)
-            await run_finish(run_id, "failed", error=str(exc))
-            yield _sse({"type": "error", "message": str(exc)[:500]})
+            await run_finish(run_id, "failed", error=str(exc)[:500])
+            # Details stay in the server log; the client only gets the exception type.
+            yield _sse(
+                {"type": "error", "message": f"The research run failed ({type(exc).__name__}). See the server logs."}
+            )
 
     return StreamingResponse(
         event_gen(),

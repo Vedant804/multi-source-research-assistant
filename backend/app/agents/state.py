@@ -19,6 +19,7 @@ class ResearchState(TypedDict, total=False):
     data_findings: list[dict]
 
     # downstream
+    relevance: dict  # {"collected": {"web": n, "document": n, "data": n}, "kept": n, "note": str}
     draft: str
     fact_check: dict
     verified_draft: str

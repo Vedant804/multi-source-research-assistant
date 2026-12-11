@@ -2,12 +2,21 @@ import { useState } from "react";
 import { Send, Square } from "lucide-react";
 
 const EXAMPLES = [
-  "Compare the latest developments in solid-state batteries and summarize commercial readiness",
-  "Summarize my uploaded documents and highlight risks",
-  "What are the top trends in my uploaded sales data, and how do they compare to industry news?",
+  {
+    label: "Analyse my data",
+    text: "In my uploaded results, which model is fastest to train and which has the best recall? Give the mean for every model.",
+  },
+  {
+    label: "Check a document against the data",
+    text: "Does my uploaded project report agree with my uploaded data? List every claim the data contradicts.",
+  },
+  {
+    label: "Regulation, official sources",
+    text: "Which obligations of the EU AI Act apply from August 2026? Cite official EU sources.",
+  },
 ];
 
-export default function QueryBox({ running, onSubmit, onStop }) {
+export default function QueryBox({ running, onSubmit, onStop, compact = false }) {
   const [query, setQuery] = useState("");
 
   const submit = () => {
@@ -51,20 +60,24 @@ export default function QueryBox({ running, onSubmit, onStop }) {
         )}
       </div>
 
-      <div className="mt-4 border-t border-line pt-3">
-        <p className="mb-2 text-xs font-medium text-ink-muted">Examples</p>
-        <div className="flex flex-col gap-1.5">
-          {EXAMPLES.map((ex) => (
-            <button
-              key={ex}
-              onClick={() => setQuery(ex)}
-              className="rounded-md border border-line px-3 py-2 text-left text-xs leading-snug text-ink-soft transition hover:border-accent-line hover:bg-accent-soft"
-            >
-              {ex}
-            </button>
-          ))}
+      {!compact && (
+        <div className="mt-4 border-t border-line pt-3">
+          <p className="mb-2 text-xs font-medium text-ink-muted">Try an example</p>
+          <div className="flex flex-col gap-1.5">
+            {EXAMPLES.map((ex) => (
+              <button
+                key={ex.label}
+                onClick={() => setQuery(ex.text)}
+                title={ex.text}
+                className="group flex items-baseline gap-2 rounded-md border border-line px-3 py-2 text-left text-xs leading-snug transition hover:border-accent-line hover:bg-accent-soft"
+              >
+                <span className="shrink-0 font-medium text-ink">{ex.label}</span>
+                <span className="min-w-0 truncate text-ink-muted">{ex.text}</span>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

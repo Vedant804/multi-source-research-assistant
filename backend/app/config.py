@@ -1,5 +1,3 @@
-from functools import lru_cache
-
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,10 +6,11 @@ class Settings(BaseSettings):
 
     # LLM (Google Gemini)
     google_api_key: str = ""
-    llm_model: str = "gemini-2.5-flash"
-    llm_fallback_model: str = ""  # optional backup model used on 429/503 errors
+    llm_model: str = "gemini-3.5-flash-lite"
+    llm_fallback_model: str = ""  # optional backup model used if the primary fails (429/503, ...)
     embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = 768
+    llm_timeout_seconds: int = 45
 
     # Web search
     tavily_api_key: str = ""
@@ -22,8 +21,20 @@ class Settings(BaseSettings):
 
     # App
     upload_dir: str = "./uploads"
-    max_upload_mb: int = 25
-    cors_origins: str = "http://localhost:5173"
+    max_upload_mb: int = 25  # per file
+    max_files_per_upload: int = 10
+    max_docs_per_session: int = 50
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    enable_docs: bool = True  # interactive API docs at /docs; set ENABLE_DOCS=false in production
+
+    # Retrieval / limits
+    rag_min_score: float = 0.3  # minimum cosine similarity for a chunk to count as evidence
+    runs_per_minute: int = 6  # research runs allowed per session per minute
+    # Per client IP as well: a client can invent new session IDs, but not new addresses.
+    # Behind a reverse proxy, run uvicorn with --proxy-headers so the real client IP is seen.
+    runs_per_minute_per_ip: int = 12
+    uploads_per_minute_per_ip: int = 20
+    doc_retention_days: int = 30  # uploaded documents older than this are deleted (0 = keep forever)
 
     # TTLs (seconds)
     web_search_cache_ttl: int = 3600
@@ -35,9 +46,4 @@ class Settings(BaseSettings):
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
 
-@lru_cache
-def get_settings() -> Settings:
-    return Settings()
-
-
-settings = get_settings()
+settings = Settings()

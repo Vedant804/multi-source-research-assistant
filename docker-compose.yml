@@ -4,10 +4,11 @@ services:
     container_name: ra-postgres
     environment:
       POSTGRES_USER: research
-      POSTGRES_PASSWORD: research
+      # Set POSTGRES_PASSWORD (and REDIS_PASSWORD) in a .env file next to this one for any real deployment.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-research}
       POSTGRES_DB: research
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"   # reachable from this machine only, not from your network
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -19,13 +20,15 @@ services:
   redis:
     image: redis:7-alpine
     container_name: ra-redis
-    command: ["redis-server", "--appendonly", "yes"]
+    command: ["sh", "-c", "exec redis-server --appendonly yes $${REDIS_PASSWORD:+--requirepass $$REDIS_PASSWORD}"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"   # reachable from this machine only, not from your network
     volumes:
       - redisdata:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli $${REDIS_PASSWORD:+-a $$REDIS_PASSWORD} ping | grep -q PONG"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -37,11 +40,13 @@ services:
     container_name: ra-api
     env_file: ./backend/.env
     environment:
-      DATABASE_URL: postgresql://research:research@postgres:5432/research
-      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql://research:${POSTGRES_PASSWORD:-research}@postgres:5432/research
+      REDIS_URL: redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379/0
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-*}
       UPLOAD_DIR: /data/uploads
     ports:
-      - "8000:8000"
+      # Localhost only: put a reverse proxy (HTTPS) in front instead of exposing this port.
+      - "127.0.0.1:8080:8000"   # host 8080 (what vite.config.js proxies to) -> container 8000
     volumes:
       - uploads:/data/uploads
     depends_on:

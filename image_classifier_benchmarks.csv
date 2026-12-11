@@ -1,0 +1,11 @@
+model,dataset,top1_accuracy,params_m,train_hours,inference_ms
+ResNet-50,CIFAR-10,95.1,25.6,6.5,4.2
+ResNet-50,CIFAR-100,78.4,25.6,7.1,4.2
+EfficientNet-B0,CIFAR-10,96.3,5.3,4.8,3.1
+EfficientNet-B0,CIFAR-100,81.2,5.3,5.2,3.1
+ViT-B/16,CIFAR-10,98.1,86.6,11.9,7.8
+ViT-B/16,CIFAR-100,87.6,86.6,12.8,7.8
+MobileNetV3-L,CIFAR-10,93.4,5.4,3.2,1.9
+MobileNetV3-L,CIFAR-100,74.9,5.4,3.5,1.9
+ConvNeXt-T,CIFAR-10,97.2,28.6,8.4,5.0
+ConvNeXt-T,CIFAR-100,85.3,28.6,9.0,5.0

@@ -59,17 +59,31 @@ export function useResearch() {
       abortRef.current?.abort();
       const ctrl = new AbortController();
       abortRef.current = ctrl;
+      const isCurrent = () => abortRef.current === ctrl;
+
       setAgents(initialAgents());
       setReport("");
       setError(null);
       setRunId(null);
       setRunning(true);
+
+      let finished = false; // true once the server sent "done" or "error"
+      const onEvent = (ev) => {
+        if (!isCurrent()) return; // ignore late events of an aborted run
+        if (ev.type === "done" || ev.type === "error") finished = true;
+        handleEvent(ev);
+      };
+
       try {
-        await streamResearch(query, handleEvent, ctrl.signal);
+        await streamResearch(query, onEvent, ctrl.signal);
+        if (!finished && isCurrent()) {
+          setError("The connection closed before the run finished. Please try again.");
+        }
       } catch (e) {
-        if (e.name !== "AbortError") setError(e.message);
+        if (e.name !== "AbortError" && isCurrent()) setError(e.message);
       } finally {
-        setRunning(false);
+        // An aborted old run must not switch off the "running" state of a newer run.
+        if (isCurrent()) setRunning(false);
       }
     },
     [handleEvent]

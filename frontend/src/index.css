@@ -78,6 +78,12 @@
   border-top: 1px solid theme("colors.line.DEFAULT");
 }
 
+/* Headings already have a rule above them; a "---" line right before one would draw a second rule */
+.report hr:has(+ h2),
+.report hr:last-child {
+  display: none;
+}
+
 .report h2:first-child {
   margin-top: 0;
   padding-top: 0;
@@ -96,6 +102,36 @@
 
 .report a:hover {
   text-decoration-color: theme("colors.accent.DEFAULT");
+}
+
+/* Citations [W1] [D1] [F1]: small chips, so they read as references, not as part of the sentence */
+.report a.cite {
+  display: inline-block;
+  margin: 0 0.08em;
+  padding: 0 0.32em;
+  border-radius: 4px;
+  background: theme("colors.accent.soft");
+  font-family: theme("fontFamily.mono");
+  font-size: 0.68em;
+  line-height: 1.6;
+  vertical-align: 0.2em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.report a.cite:hover {
+  background: theme("colors.accent.line");
+}
+
+/* The Sources entry a citation jumped to */
+.report li[id^="src-"] {
+  scroll-margin-top: 1.5rem;
+  border-radius: 4px;
+  transition: background-color 0.6s;
+}
+
+.report li[id^="src-"]:target {
+  background: theme("colors.accent.soft");
 }
 
 .report blockquote {
@@ -258,5 +294,16 @@
     font-size: 8pt;
     color: theme("colors.ink.muted");
     word-break: break-all;
+  }
+
+  .print-only .report a.cite {
+    background: none;
+    padding: 0;
+    font-size: 0.75em;
+  }
+
+  /* Citation links like [W1] point to entries in the Sources list; don't print their URL inline */
+  .print-only .report a.cite[href^="http"]::after {
+    content: none;
   }
 }

@@ -22,6 +22,17 @@ async def close_redis() -> None:
         _client = None
 
 
+# ---------------- rate limiting ----------------
+async def rate_limit_ok(session_id: str, limit: int, window_seconds: int = 60) -> bool:
+    """Fixed-window counter per session. Returns False when the session exceeded `limit`."""
+    r = get_redis()
+    key = f"ratelimit:{session_id}:{int(time.time() // window_seconds)}"
+    count = await r.incr(key)
+    if count == 1:
+        await r.expire(key, window_seconds * 2)
+    return count <= limit
+
+
 # ---------------- run / agent state tracking ----------------
 def _run_key(run_id: str) -> str:
     return f"run:{run_id}"
@@ -44,10 +55,12 @@ async def run_init(run_id: str, session_id: str, query: str) -> None:
 async def run_event(run_id: str, event: dict) -> None:
     r = get_redis()
     key = _run_key(run_id)
-    await r.rpush(f"{key}:events", json.dumps(event))
-    await r.expire(f"{key}:events", settings.run_ttl)
-    if event.get("type") == "agent":
-        await r.hset(key, f"agent:{event['agent']}", event.get("status", ""))
+    async with r.pipeline(transaction=False) as pipe:
+        pipe.rpush(f"{key}:events", json.dumps(event, default=str))
+        pipe.expire(f"{key}:events", settings.run_ttl)
+        if event.get("type") == "agent":
+            pipe.hset(key, f"agent:{event['agent']}", event.get("status", ""))
+        await pipe.execute()
 
 
 async def run_finish(run_id: str, status: str, report: str = "", error: str = "") -> None:

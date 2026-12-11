@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import io
 import json
 import logging
@@ -28,13 +29,32 @@ def _docs_key(session_id: str) -> str:
     return f"session:{session_id}:docs"
 
 
+def resolve_path(stored: str) -> Path:
+    """Data-file paths are stored relative to UPLOAD_DIR (older rows may hold absolute paths)."""
+    p = Path(stored)
+    if p.is_absolute():
+        return p
+    base = Path(settings.upload_dir)
+    full = base / p
+    # Some stored paths already start with the upload folder; don't add it twice.
+    if not full.exists() and p.exists() and p.resolve().is_relative_to(base.resolve()):
+        return p
+    return full
+
+
+def _remove_data_file(meta: dict) -> None:
+    stored = (meta or {}).get("path")
+    if stored:
+        resolve_path(stored).unlink(missing_ok=True)
+
+
 def _extract_text(ext: str, content: bytes) -> str:
     if ext == ".pdf":
         from pypdf import PdfReader
 
         reader = PdfReader(io.BytesIO(content))
-        return "\n\n".join((p.extract_text() or "") for p in reader.pages)
-    if ext == ".docx":
+        text = "\n\n".join((p.extract_text() or "") for p in reader.pages)
+    elif ext == ".docx":
         import docx
 
         d = docx.Document(io.BytesIO(content))
@@ -42,8 +62,11 @@ def _extract_text(ext: str, content: bytes) -> str:
         for t in d.tables:
             for row in t.rows:
                 parts.append(" | ".join(c.text for c in row.cells))
-        return "\n".join(parts)
-    return content.decode("utf-8", errors="ignore")
+        text = "\n".join(parts)
+    else:
+        text = content.decode("utf-8", errors="ignore")
+    # PostgreSQL TEXT columns reject NUL bytes, and pypdf sometimes emits them.
+    return text.replace("\x00", "")
 
 
 def _public(row: dict) -> dict:
@@ -67,16 +90,42 @@ def _public(row: dict) -> dict:
     }
 
 
+async def _find_by_hash(session_id: str, digest: str) -> dict | None:
+    async with db.pool.connection() as conn:
+        async with conn.cursor(row_factory=dict_row) as cur:
+            await cur.execute(
+                "SELECT id, filename, kind, meta, created_at FROM documents "
+                "WHERE session_id=%s AND meta->>'sha256'=%s LIMIT 1",
+                (session_id, digest),
+            )
+            row = await cur.fetchone()
+    return _public(row) if row else None
+
+
 async def ingest_file(session_id: str, filename: str, content: bytes) -> dict:
     name = Path(filename).name
     ext = Path(name).suffix.lower()
     if ext not in TEXT_EXT | DATA_EXT:
         raise ValueError(f"Unsupported file type '{ext}'. Allowed: {sorted(TEXT_EXT | DATA_EXT)}")
+    if not content:
+        raise ValueError("The file is empty")
+    if ext == ".csv" and b"\x00" in content[:65536]:
+        raise ValueError("This is not a text CSV file (it contains binary data)")
+
+    # The same file uploaded twice would give every result twice; return the existing document instead.
+    digest = hashlib.sha256(content).hexdigest()
+    existing = await _find_by_hash(session_id, digest)
+    if existing:
+        return existing
 
     doc_id = uuid.uuid4()
 
     if ext in TEXT_EXT:
-        text = await asyncio.to_thread(_extract_text, ext, content)
+        try:
+            text = await asyncio.to_thread(_extract_text, ext, content)
+        except Exception as exc:
+            logger.warning("Text extraction failed for %s: %s", name, exc)
+            raise ValueError(f"Could not read this {ext} file (corrupt or password-protected?)")
         chunks = [c for c in _splitter.split_text(text) if c.strip()]
         if not chunks:
             raise ValueError("No extractable text found (scanned PDFs need OCR)")
@@ -90,7 +139,7 @@ async def ingest_file(session_id: str, filename: str, content: bytes) -> dict:
             async with conn.transaction():
                 await conn.execute(
                     "INSERT INTO documents (id, session_id, filename, kind, meta) VALUES (%s,%s,%s,'text',%s)",
-                    (doc_id, session_id, name, Jsonb({"chunks": len(chunks)})),
+                    (doc_id, session_id, name, Jsonb({"chunks": len(chunks), "sha256": digest})),
                 )
                 async with conn.cursor() as cur:
                     await cur.executemany(
@@ -99,7 +148,8 @@ async def ingest_file(session_id: str, filename: str, content: bytes) -> dict:
                         [(doc_id, session_id, i, c, np.array(v)) for i, (c, v) in enumerate(zip(chunks, vectors))],
                     )
     else:
-        path = Path(settings.upload_dir) / session_id / f"{doc_id}{ext}"
+        rel_path = f"{session_id}/{doc_id}{ext}"  # stored relative to UPLOAD_DIR
+        path = Path(settings.upload_dir) / rel_path
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content)
         try:
@@ -107,11 +157,15 @@ async def ingest_file(session_id: str, filename: str, content: bytes) -> dict:
         except Exception as exc:
             path.unlink(missing_ok=True)
             raise ValueError(f"Could not parse table file: {exc}")
-        async with db.pool.connection() as conn:
-            await conn.execute(
-                "INSERT INTO documents (id, session_id, filename, kind, meta) VALUES (%s,%s,%s,'data',%s)",
-                (doc_id, session_id, name, Jsonb({"path": str(path), "tables": tables})),
-            )
+        try:
+            async with db.pool.connection() as conn:
+                await conn.execute(
+                    "INSERT INTO documents (id, session_id, filename, kind, meta) VALUES (%s,%s,%s,'data',%s)",
+                    (doc_id, session_id, name, Jsonb({"path": rel_path, "tables": tables, "sha256": digest})),
+                )
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
 
     await get_redis().delete(_docs_key(session_id))
     docs = await list_documents(session_id)
@@ -139,7 +193,7 @@ async def list_documents(session_id: str) -> list[dict]:
 
 
 async def get_data_files(session_id: str) -> list[dict]:
-    """Internal: data files with their on-disk path and full table metadata."""
+    """Internal: data files with their absolute on-disk path and full table metadata."""
     async with db.pool.connection() as conn:
         async with conn.cursor(row_factory=dict_row) as cur:
             await cur.execute(
@@ -147,7 +201,12 @@ async def get_data_files(session_id: str) -> list[dict]:
                 (session_id,),
             )
             rows = await cur.fetchall()
-    return [{"id": str(r["id"]), "filename": r["filename"], **r["meta"]} for r in rows]
+    out = []
+    for r in rows:
+        meta = dict(r["meta"])
+        meta["path"] = str(resolve_path(meta.get("path", "")))
+        out.append({"id": str(r["id"]), "filename": r["filename"], **meta})
+    return out
 
 
 async def delete_document(session_id: str, doc_id: str) -> bool:
@@ -165,6 +224,27 @@ async def delete_document(session_id: str, doc_id: str) -> bool:
     if not row:
         return False
     if row["kind"] == "data":
-        Path(row["meta"].get("path", "")).unlink(missing_ok=True)
+        _remove_data_file(row["meta"])
     await get_redis().delete(_docs_key(session_id))
     return True
+
+
+async def cleanup_old_documents(days: int) -> int:
+    """Delete documents (chunks cascade) and data files older than `days`. Returns how many were removed."""
+    if days <= 0:
+        return 0
+    async with db.pool.connection() as conn:
+        async with conn.cursor(row_factory=dict_row) as cur:
+            await cur.execute(
+                "DELETE FROM documents WHERE created_at < now() - make_interval(days => %s::int) "
+                "RETURNING session_id, kind, meta",
+                (days,),
+            )
+            rows = await cur.fetchall()
+    for row in rows:
+        if row["kind"] == "data":
+            _remove_data_file(row["meta"])
+    r = get_redis()
+    for sid in {row["session_id"] for row in rows}:
+        await r.delete(_docs_key(sid))
+    return len(rows)

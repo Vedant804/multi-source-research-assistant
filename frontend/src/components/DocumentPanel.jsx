@@ -79,7 +79,7 @@ export default function DocumentPanel({ disabled }) {
         <p className="mt-2 text-[13px] font-medium text-ink-soft">
           {busy ? "Processing and embedding…" : "Drop files here or click to upload"}
         </p>
-        <p className="mt-0.5 text-xs text-ink-muted">PDF, DOCX, TXT, MD, CSV, XLSX</p>
+        <p className="mt-0.5 text-xs text-ink-muted">PDF, DOCX, TXT, MD, CSV, XLSX · up to 25 MB each, 10 at a time</p>
         <input
           ref={inputRef}
           type="file"
@@ -112,8 +112,9 @@ export default function DocumentPanel({ disabled }) {
             </span>
             <button
               onClick={() => remove(d.id)}
-              className="rounded p-1 text-ink-faint transition hover:bg-rose-50 hover:text-rose-600"
-              title="Delete"
+              disabled={disabled}
+              className="rounded p-1 text-ink-faint transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-faint"
+              title={disabled ? "Unavailable while a run is active" : "Delete"}
               aria-label={`Delete ${d.filename}`}
             >
               <Trash2 size={14} />
@@ -121,7 +122,7 @@ export default function DocumentPanel({ disabled }) {
           </li>
         ))}
         {docs.length === 0 && (
-          <li className="py-2 text-xs text-ink-muted">No files yet. Research will use web search only.</li>
+          <li className="py-2 text-xs text-ink-muted">No files yet. Questions are answered from the web only.</li>
         )}
       </ul>
     </div>

@@ -9,8 +9,8 @@ export default function App() {
   const { agents, report, running, error, runId, start, stop } = useResearch();
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-white px-5">
+    <div className="flex min-h-full flex-col lg:h-full">
+      <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-white px-4 sm:px-5">
         <div className="flex h-8 w-8 items-center justify-center rounded-md bg-accent text-white">
           <Microscope size={17} strokeWidth={2} />
         </div>
@@ -29,24 +29,28 @@ export default function App() {
             </span>
           )}
           {runId && (
-            <span className="rounded-md border border-line px-2 py-1 font-mono text-[11px] text-ink-muted">
-              {runId.slice(0, 8)}
+            <span
+              className="hidden rounded-md border border-line px-2 py-1 font-mono text-[11px] text-ink-muted sm:inline"
+              title={`Run ID ${runId} (for the server logs)`}
+            >
+              run {runId.slice(0, 8)}
             </span>
           )}
         </div>
       </header>
 
-      <main className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(380px,42%)_1fr]">
+      {/* Phones and tablets: one page that scrolls. Large screens: two panes that scroll separately. */}
+      <main className="grid flex-1 grid-cols-1 lg:min-h-0 lg:grid-cols-[minmax(380px,42%)_1fr]">
         {/* Left pane: input, sources and live agent execution */}
-        <section className="min-h-0 space-y-4 overflow-y-auto border-r border-line bg-paper p-5">
-          <QueryBox running={running} onSubmit={start} onStop={stop} />
+        <section className="space-y-4 border-line bg-paper p-4 sm:p-5 lg:min-h-0 lg:overflow-y-auto lg:border-r">
+          <QueryBox running={running} onSubmit={start} onStop={stop} compact={running || Boolean(report)} />
           <DocumentPanel disabled={running} />
           <AgentTimeline agents={agents} />
         </section>
 
         {/* Right pane: streaming markdown report */}
-        <section className="min-h-0 bg-white">
-          <ReportView report={report} running={running} error={error} />
+        <section className="border-t border-line bg-white lg:min-h-0 lg:border-t-0">
+          <ReportView report={report} running={running} error={error} agents={agents} />
         </section>
       </main>
     </div>
